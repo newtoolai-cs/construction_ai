@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>BodyForge - 3D Character Shape Editor</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--teal:#2EBFA5;--teal-dark:#1a9a83;--maroon:#8B1A4A;--maroon-light:#B22865;--bg:#0f0f1a;--card:#16213e;--text:#fff;--dim:#8892b0}
+html,body{width:100%;height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);overflow:hidden;-webkit-tap-highlight-color:transparent}
+.page{display:none;width:100%;height:100%;position:absolute;top:0;left:0;flex-direction:column}
+.page.active{display:flex}
+canvas{display:block}
+#selectPage{background:linear-gradient(135deg,var(--bg),#0d1b2a,var(--bg))}
+.select-header{padding:50px 24px 10px;text-align:center}
+.select-header h1{font-size:28px;font-weight:800;background:linear-gradient(135deg,var(--teal),#6ee7b7);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.select-header p{color:var(--dim);font-size:14px;margin-top:6px}
+.gender-tabs{display:flex;margin:20px 24px 16px;background:rgba(255,255,255,0.05);border-radius:12px;padding:4px}
+.gender-tab{flex:1;padding:10px;text-align:center;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;color:var(--dim);border:none;background:none;transition:all .3s}
+.gender-tab.active{background:var(--teal);color:#fff;box-shadow:0 4px 15px rgba(46,191,165,.3)}
+.characters-grid{flex:1;overflow-y:auto;padding:0 20px 30px;display:grid;grid-template-columns:repeat(2,1fr);gap:16px;align-content:start}
+.character-card{background:linear-gradient(145deg,var(--card),rgba(22,33,62,.6));border-radius:20px;padding:16px;cursor:pointer;transition:all .3s;border:2px solid transparent;position:relative;overflow:hidden}
+.character-card:hover,.character-card:active{border-color:var(--teal);transform:translateY(-2px);box-shadow:0 8px 30px rgba(46,191,165,.15)}
+.card-avatar{width:100%;aspect-ratio:3/4;display:flex;align-items:center;justify-content:center;margin-bottom:12px;background:radial-gradient(ellipse at center,rgba(46,191,165,.06) 0%,transparent 70%);border-radius:14px}
+.card-avatar canvas{max-width:100%;max-height:100%}
+.card-info h3{font-size:15px;font-weight:700;margin-bottom:2px}
+.card-info p{font-size:11px;color:var(--dim)}
+.card-badge{position:absolute;top:12px;right:12px;background:rgba(46,191,165,.15);color:var(--teal);font-size:10px;font-weight:700;padding:3px 8px;border-radius:6px;text-transform:uppercase}
+#editorPage{background:var(--bg)}
+.editor-top-bar{display:flex;justify-content:space-between;align-items:center;padding:12px 16px 8px;z-index:10;position:relative}
+.unit-toggle{display:flex;background:rgba(255,255,255,.1);border-radius:8px;overflow:hidden}
+.unit-btn{padding:6px 14px;font-size:13px;font-weight:600;border:none;background:none;color:var(--dim);cursor:pointer;transition:all .2s}
+.unit-btn.active{background:#fff;color:var(--bg);border-radius:6px}
+.top-actions{display:flex;gap:8px}
+.top-btn{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.1);border:none;color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.back-btn{background:none;border:none;color:#fff;cursor:pointer;padding:4px;display:flex;align-items:center}
+.viewport{flex:1;position:relative;overflow:hidden;cursor:grab}
+.viewport:active{cursor:grabbing}
+.grid-floor{position:absolute;bottom:0;left:-50%;width:200%;height:55%;background:linear-gradient(rgba(46,191,165,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(46,191,165,.04) 1px,transparent 1px);background-size:40px 40px;transform:perspective(500px) rotateX(60deg);transform-origin:bottom center;opacity:.7}
+#mainCanvas{position:absolute;top:0;left:0;width:100%;height:100%}
+.rotation-hint{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);color:rgba(255,255,255,.3);font-size:12px;pointer-events:none;animation:fadeHint 3s ease forwards}
+@keyframes fadeHint{0%,70%{opacity:1}100%{opacity:0}}
+.bottom-panel{background:rgba(20,20,40,.95);backdrop-filter:blur(20px);border-radius:24px 24px 0 0;padding:14px 20px 6px;z-index:20}
+.panel-nav{display:flex;justify-content:flex-end;gap:8px;margin-bottom:10px}
+.panel-nav-btn{width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.08);border:none;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.slider-section{margin-bottom:6px}
+.slider-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.slider-label{font-size:16px;font-weight:600}
+.slider-actions{display:flex;align-items:center;gap:6px}
+.slider-value-badge{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff}
+.slider-action-btn{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.08);border:none;color:var(--dim);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s}
+.slider-action-btn:hover{background:rgba(255,255,255,.15);color:#fff}
+.slider-track{flex:1;height:38px;background:rgba(255,255,255,.06);border-radius:19px;position:relative;overflow:hidden;cursor:pointer}
+.slider-fill{height:100%;border-radius:19px;transition:width .1s}
+.slider-fill.teal{background:linear-gradient(90deg,var(--teal-dark),var(--teal))}
+.slider-fill.maroon{background:linear-gradient(90deg,#6b1540,var(--maroon-light))}
+.slider-value-text{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:14px;font-weight:700;color:#fff;background:rgba(255,255,255,.15);padding:3px 10px;border-radius:10px}
+.slider-input{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;cursor:pointer;-webkit-appearance:none}
+.param-dots{display:flex;justify-content:center;gap:6px;margin-top:6px;padding-bottom:2px}
+.param-dot{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.15);cursor:pointer;transition:all .3s}
+.param-dot.active{width:24px;border-radius:4px}
+.param-dot.teal.active{background:var(--teal)}
+.param-dot.maroon.active{background:var(--maroon-light)}
+.bottom-nav{display:flex;justify-content:space-around;padding:6px 0 20px;background:rgba(20,20,40,.95);border-top:1px solid rgba(255,255,255,.05)}
+.nav-item{display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;border:none;background:none;color:var(--dim);font-size:10px;font-weight:500;padding:4px 6px;transition:color .2s}
+.nav-item.active{color:var(--teal)}
+.nav-icon svg{width:20px;height:20px}
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:4px}
+@media(min-width:768px){#selectPage,#editorPage{max-width:430px;margin:0 auto;box-shadow:0 0 60px rgba(0,0,0,.5)}}
+</style>
+</head>
+<body>
+
+<div id="selectPage" class="page active">
+  <div class="select-header"><h1>BodyForge</h1><p>Select a character to customize</p></div>
+  <div class="gender-tabs">
+    <button class="gender-tab active" onclick="filterGender('all')">All</button>
+    <button class="gender-tab" onclick="filterGender('female')">Female</button>
+    <button class="gender-tab" onclick="filterGender('male')">Male</button>
+  </div>
+  <div class="characters-grid" id="charGrid"></div>
+</div>
+
+<div id="editorPage" class="page">
+  <div class="editor-top-bar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <button class="back-btn" onclick="goToSelect()"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div class="unit-toggle" id="unitToggle"></div>
+    </div>
+    <div class="top-actions">
+      <button class="top-btn" title="More">&#8943;</button>
+      <button class="top-btn" title="Reset" onclick="resetAllSliders()">&#8634;</button>
+    </div>
+  </div>
+  <div class="viewport" id="viewport">
+    <div class="grid-floor"></div>
+    <canvas id="mainCanvas"></canvas>
+    <div class="rotation-hint">&#8592; Drag to rotate &#8594;</div>
+  </div>
+  <div class="bottom-panel">
+    <div class="panel-nav">
+      <button class="panel-nav-btn" onclick="prevParam()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <button class="panel-nav-btn" onclick="nextParam()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></button>
+    </div>
+    <div class="slider-section" id="sliderSection"></div>
+    <div class="param-dots" id="paramDots"></div>
+  </div>
+  <nav class="bottom-nav">
+    <button class="nav-item" onclick="goToSelect()"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></span>Home</button>
+    <button class="nav-item"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 000-1.41l-2.34-2.34a1 1 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></span>Editor</button>
+    <button class="nav-item"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 10h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 16h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4z"/></svg></span>Vault</button>
+    <button class="nav-item active"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg></span>Shape</button>
+    <button class="nav-item"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.49 5.48c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm-3.6 13.9l1-4.4 2.1 2v6h2v-7.5l-2.1-2 .6-3c1.3 1.5 3.3 2.5 5.5 2.5v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1l-5.2 2.2v4.7h2v-3.4l1.8-.7-1.6 8.1-4.9-1-.4 2 7 1.4z"/></svg></span>Animations</button>
+    <button class="nav-item"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.65 2.85l-6.3 6.3-2.82-2.82L3 12.85V21h8.15l6.5-6.53-2.82-2.82 6.3-6.3-2.48-2.5zM7.17 19H5v-2.17l4.53-4.53 2.17 2.17L7.17 19z"/></svg></span>Textures</button>
+  </nav>
+</div>
+
+<script>
+const characters = [
+  { id:'f1',name:'Sophia',gender:'female',badge:'Default',
+    skin:'#D4A574',skinH:'#E0B68A',skinS:'#B8895E',hair:'#3D2314',top:'#2EBFA5',topD:'#1a9a83',bot:'#5C4033',botD:'#3D2A1F',
+    defaults:{height:165,weight:70,chest:90,hips:96,waist:75,arms:30}},
+  { id:'f2',name:'Luna',gender:'female',badge:'Athletic',
+    skin:'#C68642',skinH:'#D89852',skinS:'#A66E30',hair:'#1a1a2e',top:'#E74C6F',topD:'#C0304F',bot:'#2d2d44',botD:'#1e1e30',
+    defaults:{height:172,weight:62,chest:85,hips:90,waist:68,arms:28}},
+  { id:'f3',name:'Aria',gender:'female',badge:'Petite',
+    skin:'#FDDBB4',skinH:'#FFE8CC',skinS:'#E5C49C',hair:'#C9784D',top:'#7C3AED',topD:'#5B21B6',bot:'#374151',botD:'#252E3A',
+    defaults:{height:155,weight:52,chest:78,hips:85,waist:62,arms:24}},
+  { id:'m1',name:'Marcus',gender:'male',badge:'Default',
+    skin:'#8D5524',skinH:'#A06830',skinS:'#6B3F18',hair:'#1a1a1a',top:'#2563EB',topD:'#1D4ED8',bot:'#374151',botD:'#252E3A',
+    defaults:{height:180,weight:82,chest:102,hips:95,waist:84,arms:35}},
+  { id:'m2',name:'Kai',gender:'male',badge:'Muscular',
+    skin:'#D4A574',skinH:'#E0B68A',skinS:'#B8895E',hair:'#5C3317',top:'#059669',topD:'#047857',bot:'#1F2937',botD:'#151B24',
+    defaults:{height:185,weight:95,chest:115,hips:100,waist:88,arms:40}},
+  { id:'m3',name:'Ethan',gender:'male',badge:'Slim',
+    skin:'#FDDBB4',skinH:'#FFE8CC',skinS:'#E5C49C',hair:'#6B4423',top:'#F59E0B',topD:'#D97706',bot:'#4B5563',botD:'#374151',
+    defaults:{height:175,weight:68,chest:92,hips:88,waist:76,arms:28}},
+];
+
+const params = [
+  {key:'height',label:'Height',min:140,max:210,unit:'cm',alt:'in',color:'teal',conv:v=>Math.round(v/2.54)},
+  {key:'weight',label:'Weight',min:40,max:150,unit:'kg',alt:'lbs',color:'teal',conv:v=>Math.round(v*2.205)},
+  {key:'chest',label:'Chest',min:60,max:140,unit:'cm',alt:'in',color:'maroon',conv:v=>Math.round(v/2.54)},
+  {key:'hips',label:'Hips',min:60,max:140,unit:'cm',alt:'in',color:'maroon',conv:v=>Math.round(v/2.54)},
+  {key:'waist',label:'Waist',min:50,max:130,unit:'cm',alt:'in',color:'maroon',conv:v=>Math.round(v/2.54)},
+  {key:'arms',label:'Arms',min:18,max:50,unit:'cm',alt:'in',color:'teal',conv:v=>Math.round(v/2.54)},
+];
+
+let curChar=null,curParam=0,vals={},altUnit=false,rotation=0,dragging=false,dragX=0;
+
+// ============ REALISTIC CHARACTER DRAWING ============
+function drawChar(ctx, c, v, W, H, opts={}) {
+  const S = opts.scale||1;
+  const rot = (opts.rotation||0)*Math.PI/180;
+  const cx = W/2;
+  const male = c.gender==='male';
+
+  // Normalized 0-1
+  const nW=(v.weight-40)/110, nH=(v.height-140)/70, nC=(v.chest-60)/80;
+  const nHp=(v.hips-60)/80, nWa=(v.waist-50)/80, nA=(v.arms-18)/32;
+
+  // 3D rotation
+  const cosR=Math.cos(rot), sinR=Math.sin(rot), absC=Math.abs(cosR);
+
+  // Body metrics
+  const bodyH = H*(0.58+nH*0.18)*S;
+  const headR = bodyH*0.085;
+  const headTop = (H-bodyH)/2+5;
+  const headCY = headTop+headR;
+  const neckBot = headCY+headR*1.15;
+  const shoulderY = neckBot+headR*0.3;
+  const torsoL = bodyH*0.33;
+  const hipY = shoulderY+torsoL;
+  const legL = bodyH*0.43;
+  const ankleY = hipY+legL;
+
+  // Widths (affected by rotation)
+  const sw = (male?42+nC*30:34+nC*24)*S*absC; // shoulder
+  const cw = (male?38+nC*26:30+nC*22)*S*absC; // chest
+  const ww = (24+nWa*24+nW*14)*S*absC;        // waist
+  const hw = (male?30+nHp*22+nW*10:34+nHp*26+nW*12)*S*absC; // hip
+  const at = (5+nA*7+nW*3)*S;                 // arm thickness
+  const lt = (9+nW*10+nHp*4)*S;               // leg thickness
+
+  ctx.save();
+  ctx.clearRect(0,0,W,H);
+
+  // Shadow on ground
+  ctx.fillStyle='rgba(0,0,0,0.12)';
+  ctx.beginPath();
+  ctx.ellipse(cx,ankleY+8*S,hw*1.1,5*S,0,0,Math.PI*2);
+  ctx.fill();
+
+  // Helper: smooth limb
+  function limb(x1,y1,x2,y2,r1,r2,col,highlight){
+    const dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy);
+    if(len<1)return;
+    const px=-dy/len,py=dx/len;
+    const mx=(x1+x2)/2, my=(y1+y2)/2;
+    const mr=(r1+r2)/2;
+
+    // Main shape
+    ctx.fillStyle=col;
+    ctx.beginPath();
+    ctx.moveTo(x1+px*r1,y1+py*r1);
+    ctx.quadraticCurveTo(mx+px*mr*1.02,my+py*mr*1.02,x2+px*r2,y2+py*r2);
+    ctx.quadraticCurveTo(x2-px*r2*0.2,y2+r2*0.3,x2-px*r2,y2-py*r2);
+    ctx.quadraticCurveTo(mx-px*mr*1.02,my-py*mr*1.02,x1-px*r1,y1-py*r1);
+    ctx.quadraticCurveTo(x1+px*r1*0.2,y1-r1*0.1,x1+px*r1,y1+py*r1);
+    ctx.closePath();
+    ctx.fill();
+
+    // 3D highlight
+    if(highlight){
+      const g=ctx.createLinearGradient(mx+px*mr,my,mx-px*mr,my);
+      g.addColorStop(0,'rgba(255,255,255,0.12)');
+      g.addColorStop(0.4,'rgba(255,255,255,0)');
+      g.addColorStop(1,'rgba(0,0,0,0.1)');
+      ctx.fillStyle=g;
+      ctx.fill();
+    }
+  }
+
+  // Helper: body outline path (returns points for torso shape)
+  function torsoPath(){
+    const pts=[];
+    // Left side top to bottom
+    pts.push({x:cx-sw,y:shoulderY});
+    pts.push({x:cx-cw*1.02,y:shoulderY+torsoL*0.35});
+    pts.push({x:cx-ww,y:shoulderY+torsoL*0.65});
+    pts.push({x:cx-hw,y:hipY});
+    // Right side bottom to top
+    pts.push({x:cx+hw,y:hipY});
+    pts.push({x:cx+ww,y:shoulderY+torsoL*0.65});
+    pts.push({x:cx+cw*1.02,y:shoulderY+torsoL*0.35});
+    pts.push({x:cx+sw,y:shoulderY});
+    return pts;
+  }
+
+  // ---- LEGS ----
+  const legGap=hw*0.32;
+  const lx=cx-legGap,rx=cx+legGap;
+  const kneeY=hipY+legL*0.47;
+  const calfT=lt*0.85;
+  const ankleT=lt*0.55;
+
+  // Full legs (skin)
+  // Upper leg
+  limb(lx,hipY,lx,kneeY,lt,lt*0.8,c.skin,true);
+  limb(rx,hipY,rx,kneeY,lt,lt*0.8,c.skin,true);
+  // Lower leg (calf)
+  limb(lx,kneeY,lx,ankleY,calfT,ankleT,c.skin,true);
+  limb(rx,kneeY,rx,ankleY,calfT,ankleT,c.skin,true);
+
+  // Feet
+  const footL=lt*0.65;
+  ctx.fillStyle=c.skinS;
+  // Left foot
+  ctx.beginPath();
+  ctx.ellipse(lx+footL*0.3*cosR,ankleY+3*S,footL,4*S,sinR*0.15,0,Math.PI*2);
+  ctx.fill();
+  // Right foot
+  ctx.beginPath();
+  ctx.ellipse(rx+footL*0.3*cosR,ankleY+3*S,footL,4*S,sinR*0.15,0,Math.PI*2);
+  ctx.fill();
+
+  // Shorts over upper legs
+  const shortsBot=hipY+legL*0.22;
+  limb(lx,hipY-1,lx,shortsBot,lt*1.08,lt*0.88,c.bot,true);
+  limb(rx,hipY-1,rx,shortsBot,lt*1.08,lt*0.88,c.bot,true);
+  // Shorts waistband connector
+  ctx.fillStyle=c.bot;
+  ctx.beginPath();
+  ctx.moveTo(cx-hw-1,hipY-2);
+  ctx.quadraticCurveTo(cx,hipY+4*S,cx+hw+1,hipY-2);
+  ctx.lineTo(cx+hw+1,hipY+legL*0.07);
+  ctx.quadraticCurveTo(cx,hipY+legL*0.1,cx-hw-1,hipY+legL*0.07);
+  ctx.closePath();
+  ctx.fill();
+  // Shorts drawstring
+  ctx.strokeStyle='rgba(255,255,255,0.12)';
+  ctx.lineWidth=1*S;
+  ctx.beginPath();
+  ctx.moveTo(cx-6*S*absC,hipY+1);
+  ctx.quadraticCurveTo(cx,hipY+4*S,cx+6*S*absC,hipY+1);
+  ctx.stroke();
+
+  // ---- TORSO ----
+  const tp=torsoPath();
+  ctx.fillStyle=c.top;
+  ctx.beginPath();
+  ctx.moveTo(tp[0].x,tp[0].y);
+  // Left: shoulder->chest
+  ctx.bezierCurveTo(tp[0].x+2,tp[1].y-torsoL*0.1, tp[1].x-2,tp[1].y, tp[1].x,tp[1].y);
+  // Left: chest->waist
+  ctx.bezierCurveTo(tp[1].x+2,tp[1].y+torsoL*0.12, tp[2].x-2,tp[2].y-torsoL*0.08, tp[2].x,tp[2].y);
+  // Left: waist->hip
+  ctx.bezierCurveTo(tp[2].x-3,tp[2].y+torsoL*0.12, tp[3].x+2,tp[3].y-torsoL*0.1, tp[3].x,tp[3].y);
+  // Bottom
+  ctx.lineTo(tp[4].x,tp[4].y);
+  // Right: hip->waist
+  ctx.bezierCurveTo(tp[4].x-2,tp[4].y-torsoL*0.1, tp[5].x+3,tp[5].y+torsoL*0.12, tp[5].x,tp[5].y);
+  // Right: waist->chest
+  ctx.bezierCurveTo(tp[5].x-2,tp[5].y-torsoL*0.08, tp[6].x+2,tp[6].y+torsoL*0.12, tp[6].x,tp[6].y);
+  // Right: chest->shoulder
+  ctx.bezierCurveTo(tp[6].x-2,tp[6].y, tp[7].x-2,tp[7].y+torsoL*0.05, tp[7].x,tp[7].y);
+  ctx.closePath();
+  ctx.fill();
+
+  // Torso 3D shading
+  const tG=ctx.createLinearGradient(cx-sw,shoulderY,cx+sw,shoulderY);
+  if(sinR>0.05){
+    tG.addColorStop(0,'rgba(0,0,0,0.15)');
+    tG.addColorStop(0.6,'rgba(0,0,0,0)');
+    tG.addColorStop(1,'rgba(255,255,255,0.08)');
+  } else if(sinR<-0.05){
+    tG.addColorStop(0,'rgba(255,255,255,0.08)');
+    tG.addColorStop(0.4,'rgba(0,0,0,0)');
+    tG.addColorStop(1,'rgba(0,0,0,0.15)');
+  } else {
+    tG.addColorStop(0,'rgba(0,0,0,0.06)');
+    tG.addColorStop(0.3,'rgba(255,255,255,0.06)');
+    tG.addColorStop(0.7,'rgba(255,255,255,0.06)');
+    tG.addColorStop(1,'rgba(0,0,0,0.06)');
+  }
+  ctx.fillStyle=tG;
+  ctx.fill();
+
+  // Vertical shading
+  const tV=ctx.createLinearGradient(cx,shoulderY,cx,hipY);
+  tV.addColorStop(0,'rgba(255,255,255,0.05)');
+  tV.addColorStop(0.5,'rgba(0,0,0,0)');
+  tV.addColorStop(1,'rgba(0,0,0,0.08)');
+  ctx.fillStyle=tV;
+  ctx.fill();
+
+  // Neckline / collar
+  ctx.strokeStyle=c.topD;
+  ctx.lineWidth=1.5*S;
+  ctx.beginPath();
+  const neckLineW=sw*0.5;
+  ctx.moveTo(cx-neckLineW,shoulderY);
+  ctx.quadraticCurveTo(cx,shoulderY+10*S,cx+neckLineW,shoulderY);
+  ctx.stroke();
+
+  // Female bust
+  if(!male && nC>0.1){
+    const bR=(5+nC*12)*S*absC;
+    const bY=shoulderY+torsoL*0.3;
+    ctx.fillStyle=c.topD;
+    ctx.globalAlpha=0.25;
+    ctx.beginPath();
+    ctx.ellipse(cx-cw*0.35+sinR*3*S,bY,bR*0.9,bR*0.6,sinR*0.1,0,Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(cx+cw*0.35+sinR*3*S,bY,bR*0.9,bR*0.6,sinR*0.1,0,Math.PI*2);
+    ctx.fill();
+    ctx.globalAlpha=1;
+  }
+
+  // Male pecs
+  if(male && nC>0.25){
+    ctx.strokeStyle=c.topD;
+    ctx.globalAlpha=0.15;
+    ctx.lineWidth=1.2*S;
+    const pY=shoulderY+torsoL*0.28;
+    ctx.beginPath();
+    ctx.arc(cx-cw*0.3,pY,cw*0.28,0.2,Math.PI-0.2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx+cw*0.3,pY,cw*0.28,0.2,Math.PI-0.2);
+    ctx.stroke();
+    ctx.globalAlpha=1;
+  }
+
+  // Tank top straps
+  const stW=(male?10:7)*S;
+  ctx.fillStyle=c.top;
+  // Left strap
+  ctx.beginPath();
+  ctx.moveTo(cx-neckLineW-stW/2,shoulderY-1);
+  ctx.quadraticCurveTo(cx-neckLineW*1.1,shoulderY-headR*0.6,cx-sw*0.4,neckBot-2);
+  ctx.lineTo(cx-sw*0.4+stW,neckBot-2);
+  ctx.quadraticCurveTo(cx-neckLineW*0.9+stW,shoulderY-headR*0.5,cx-neckLineW+stW/2,shoulderY-1);
+  ctx.closePath();
+  ctx.fill();
+  // Right strap
+  ctx.beginPath();
+  ctx.moveTo(cx+neckLineW-stW/2,shoulderY-1);
+  ctx.quadraticCurveTo(cx+neckLineW*0.9-stW,shoulderY-headR*0.5,cx+sw*0.4-stW,neckBot-2);
+  ctx.lineTo(cx+sw*0.4,neckBot-2);
+  ctx.quadraticCurveTo(cx+neckLineW*1.1,shoulderY-headR*0.6,cx+neckLineW+stW/2,shoulderY-1);
+  ctx.closePath();
+  ctx.fill();
+
+  // ---- ARMS ----
+  const armLen=(48+nH*18)*S;
+  const armAng=(8+nW*10)*Math.PI/180;
+  const foreLen=armLen*0.52;
+  const upLen=armLen*0.52;
+
+  // Left arm
+  const lasx=cx-sw, lasy=shoulderY+2*S;
+  const lelbx=lasx-Math.sin(armAng)*upLen, lelby=lasy+Math.cos(armAng)*upLen;
+  const lhndx=lelbx-Math.sin(armAng*0.3)*foreLen, lhndy=lelby+Math.cos(armAng*0.3)*foreLen;
+  limb(lasx,lasy,lelbx,lelby,at*1.1,at*0.85,c.skin,true);
+  limb(lelbx,lelby,lhndx,lhndy,at*0.85,at*0.6,c.skin,true);
+  // Hand
+  ctx.fillStyle=c.skin;
+  ctx.beginPath();
+  ctx.ellipse(lhndx,lhndy+at*0.25,at*0.5,at*0.65,0.08,0,Math.PI*2);
+  ctx.fill();
+  // Highlight on hand
+  ctx.fillStyle=c.skinH;
+  ctx.globalAlpha=0.3;
+  ctx.beginPath();
+  ctx.ellipse(lhndx-at*0.1,lhndy+at*0.1,at*0.25,at*0.35,0,0,Math.PI*2);
+  ctx.fill();
+  ctx.globalAlpha=1;
+
+  // Right arm
+  const rasx=cx+sw, rasy=shoulderY+2*S;
+  const relbx=rasx+Math.sin(armAng)*upLen, relby=rasy+Math.cos(armAng)*upLen;
+  const rhndx=relbx+Math.sin(armAng*0.3)*foreLen, rhndy=relby+Math.cos(armAng*0.3)*foreLen;
+  limb(rasx,rasy,relbx,relby,at*1.1,at*0.85,c.skin,true);
+  limb(relbx,relby,rhndx,rhndy,at*0.85,at*0.6,c.skin,true);
+  ctx.fillStyle=c.skin;
+  ctx.beginPath();
+  ctx.ellipse(rhndx,rhndy+at*0.25,at*0.5,at*0.65,-0.08,0,Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle=c.skinH;
+  ctx.globalAlpha=0.3;
+  ctx.beginPath();
+  ctx.ellipse(rhndx+at*0.1,rhndy+at*0.1,at*0.25,at*0.35,0,0,Math.PI*2);
+  ctx.fill();
+  ctx.globalAlpha=1;
+
+  // ---- NECK ----
+  const nw=(male?10+nW*3:7+nW*2)*S*absC;
+  const nxOff=sinR*2*S;
+  ctx.fillStyle=c.skin;
+  ctx.beginPath();
+  ctx.moveTo(cx+nxOff-nw,headCY+headR*0.85);
+  ctx.lineTo(cx+nxOff-nw*1.4,shoulderY+2);
+  ctx.lineTo(cx+nxOff+nw*1.4,shoulderY+2);
+  ctx.lineTo(cx+nxOff+nw,headCY+headR*0.85);
+  ctx.closePath();
+  ctx.fill();
+  // Neck shading
+  const nG=ctx.createLinearGradient(cx-nw,neckBot,cx+nw,neckBot);
+  nG.addColorStop(0,'rgba(0,0,0,0.08)');
+  nG.addColorStop(0.5,'rgba(255,255,255,0.05)');
+  nG.addColorStop(1,'rgba(0,0,0,0.08)');
+  ctx.fillStyle=nG;
+  ctx.fill();
+
+  // ---- HEAD ----
+  const hx=cx+sinR*3*S;
+  const hrx=headR*0.88*absC+headR*0.15;
+
+  // Head base
+  ctx.fillStyle=c.skin;
+  ctx.beginPath();
+  ctx.ellipse(hx,headCY,hrx,headR,sinR*0.06,0,Math.PI*2);
+  ctx.fill();
+
+  // Head 3D shading
+  const hG=ctx.createRadialGradient(hx-hrx*0.3,headCY-headR*0.25,headR*0.05,hx,headCY,headR*1.1);
+  hG.addColorStop(0,c.skinH);
+  hG.addColorStop(0.4,c.skin);
+  hG.addColorStop(1,c.skinS);
+  ctx.fillStyle=hG;
+  ctx.beginPath();
+  ctx.ellipse(hx,headCY,hrx,headR,sinR*0.06,0,Math.PI*2);
+  ctx.fill();
+
+  // Ears
+  if(absC>0.3){
+    const eX=hrx+2*S;
+    ctx.fillStyle=c.skinS;
+    ctx.beginPath();
+    ctx.ellipse(hx-eX,headCY-headR*0.05,headR*0.12,headR*0.2,0,0,Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(hx+eX,headCY-headR*0.05,headR*0.12,headR*0.2,0,0,Math.PI*2);
+    ctx.fill();
+  }
+
+  // ---- HAIR ----
+  ctx.fillStyle=c.hair;
+  const hairTop=headCY-headR;
+  if(male){
+    // Short styled hair
+    ctx.beginPath();
+    ctx.ellipse(hx,hairTop+headR*0.38,hrx*1.04,headR*0.52,sinR*0.06,0,Math.PI*2);
+    ctx.fill();
+    // Hair highlight
+    ctx.fillStyle=c.hair;
+    ctx.globalAlpha=0.6;
+    ctx.beginPath();
+    ctx.ellipse(hx-hrx*0.15,hairTop+headR*0.28,hrx*0.5,headR*0.2,sinR*0.1,0,Math.PI*2);
+    ctx.fill();
+    ctx.globalAlpha=1;
+  } else {
+    // Full hair
+    ctx.beginPath();
+    ctx.ellipse(hx,hairTop+headR*0.33,hrx*1.08,headR*0.58,sinR*0.06,0,Math.PI*2);
+    ctx.fill();
+    // Side hair flowing down
+    const hSideW=headR*0.28*absC;
+    ctx.beginPath();
+    ctx.ellipse(hx-hrx*0.75,headCY+headR*0.35,hSideW,headR*0.8,sinR*0.08,0,Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(hx+hrx*0.75,headCY+headR*0.35,hSideW,headR*0.8,sinR*0.08,0,Math.PI*2);
+    ctx.fill();
+    // Hair shine
+    ctx.fillStyle=c.hair;
+    ctx.globalAlpha=0.4;
+    ctx.beginPath();
+    ctx.ellipse(hx-hrx*0.2,hairTop+headR*0.22,hrx*0.4,headR*0.15,sinR*0.1+0.2,0,Math.PI*2);
+    ctx.fill();
+    ctx.globalAlpha=1;
+  }
+
+  // ---- FACE ----
+  if(absC>0.25){
+    const fS=absC;
+    const fO=sinR*headR*0.18;
+    const eSpan=headR*0.26*fS;
+    const eY=headCY-headR*0.06;
+
+    // Eye whites
+    ctx.fillStyle='rgba(255,255,255,0.85)';
+    ctx.beginPath();
+    ctx.ellipse(hx-eSpan+fO,eY,3*S*fS,2.2*S,0,0,Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(hx+eSpan+fO,eY,3*S*fS,2.2*S,0,0,Math.PI*2);
+    ctx.fill();
+
+    // Iris
+    ctx.fillStyle='#3a2a1a';
+    ctx.beginPath();
+    ctx.ellipse(hx-eSpan+fO+0.3*S*fS,eY+0.3*S,2.2*S*fS,1.8*S,0,0,Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(hx+eSpan+fO+0.3*S*fS,eY+0.3*S,2.2*S*fS,1.8*S,0,0,Math.PI*2);
+    ctx.fill();
+
+    // Pupil
+    ctx.fillStyle='#111';
+    ctx.beginPath();
+    ctx.ellipse(hx-eSpan+fO+0.3*S*fS,eY+0.3*S,1.2*S*fS,1.1*S,0,0,Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(hx+eSpan+fO+0.3*S*fS,eY+0.3*S,1.2*S*fS,1.1*S,0,0,Math.PI*2);
+    ctx.fill();
+
+    // Eye highlight
+    ctx.fillStyle='rgba(255,255,255,0.7)';
+    ctx.beginPath();
+    ctx.arc(hx-eSpan+fO-0.5*S*fS,eY-0.5*S,0.6*S,0,Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(hx+eSpan+fO-0.5*S*fS,eY-0.5*S,0.6*S,0,Math.PI*2);
+    ctx.fill();
+
+    // Eyelids/lashes
+    ctx.strokeStyle='#2a1a0a';
+    ctx.lineWidth=1.2*S;
+    ctx.lineCap='round';
+    ctx.beginPath();
+    ctx.moveTo(hx-eSpan+fO-3.2*S*fS,eY-0.5*S);
+    ctx.quadraticCurveTo(hx-eSpan+fO,eY-2.5*S,hx-eSpan+fO+3.2*S*fS,eY-0.5*S);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(hx+eSpan+fO-3.2*S*fS,eY-0.5*S);
+    ctx.quadraticCurveTo(hx+eSpan+fO,eY-2.5*S,hx+eSpan+fO+3.2*S*fS,eY-0.5*S);
+    ctx.stroke();
+
+    // Eyebrows
+    ctx.strokeStyle='#3a2a1a';
+    ctx.lineWidth=2*S;
+    ctx.beginPath();
+    ctx.moveTo(hx-eSpan+fO-4*S*fS,eY-5.5*S);
+    ctx.quadraticCurveTo(hx-eSpan+fO,eY-7*S,hx-eSpan+fO+4*S*fS,eY-5.5*S);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(hx+eSpan+fO-4*S*fS,eY-5.5*S);
+    ctx.quadraticCurveTo(hx+eSpan+fO,eY-7*S,hx+eSpan+fO+4*S*fS,eY-5.5*S);
+    ctx.stroke();
+
+    // Nose
+    const nY=headCY+headR*0.15;
+    ctx.strokeStyle=c.skinS;
+    ctx.lineWidth=1.2*S;
+    ctx.beginPath();
+    ctx.moveTo(hx+fO,eY+2*S);
+    ctx.quadraticCurveTo(hx+fO+2*S*fS,nY+2*S,hx+fO,nY+3*S);
+    ctx.stroke();
+    // Nostril hints
+    ctx.beginPath();
+    ctx.moveTo(hx+fO-2.5*S*fS,nY+3*S);
+    ctx.quadraticCurveTo(hx+fO,nY+4.5*S,hx+fO+2.5*S*fS,nY+3*S);
+    ctx.stroke();
+
+    // Mouth
+    const mY=headCY+headR*0.4;
+    // Upper lip
+    ctx.fillStyle=male?c.skinS:'#c07070';
+    ctx.globalAlpha=male?0.3:0.5;
+    ctx.beginPath();
+    ctx.moveTo(hx+fO-5*S*fS,mY);
+    ctx.quadraticCurveTo(hx+fO-2*S*fS,mY-1.5*S,hx+fO,mY-0.5*S);
+    ctx.quadraticCurveTo(hx+fO+2*S*fS,mY-1.5*S,hx+fO+5*S*fS,mY);
+    ctx.quadraticCurveTo(hx+fO,mY+2*S,hx+fO-5*S*fS,mY);
+    ctx.fill();
+    ctx.globalAlpha=1;
+    // Lip line
+    ctx.strokeStyle=c.skinS;
+    ctx.lineWidth=1*S;
+    ctx.beginPath();
+    ctx.moveTo(hx+fO-5*S*fS,mY);
+    ctx.quadraticCurveTo(hx+fO,mY+1*S,hx+fO+5*S*fS,mY);
+    ctx.stroke();
+
+    // Chin hint
+    ctx.strokeStyle=c.skinS;
+    ctx.globalAlpha=0.15;
+    ctx.lineWidth=1*S;
+    ctx.beginPath();
+    ctx.arc(hx+fO,headCY+headR*0.7,headR*0.2*fS,0.3,Math.PI-0.3);
+    ctx.stroke();
+    ctx.globalAlpha=1;
+  }
+
+  // Height indicator
+  if(opts.showIndicator){
+    const ix=cx+Math.max(sw,hw)+25*S;
+    ctx.strokeStyle='rgba(255,255,255,0.12)';
+    ctx.lineWidth=1.5;
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(ix,headTop-5*S);
+    ctx.lineTo(ix,ankleY+8*S);
+    ctx.stroke();
+    // Ticks
+    [headTop-5*S,ankleY+8*S].forEach(y=>{
+      ctx.beginPath();
+      ctx.moveTo(ix-5,y);
+      ctx.lineTo(ix+5,y);
+      ctx.stroke();
+    });
+  }
+
+  ctx.restore();
+}
+
+// ============ UI ============
+function renderCards(filter='all'){
+  const grid=document.getElementById('charGrid');
+  grid.innerHTML='';
+  const list=filter==='all'?characters:characters.filter(c=>c.gender===filter);
+  list.forEach(ch=>{
+    const card=document.createElement('div');
+    card.className='character-card';
+    card.onclick=()=>openEditor(ch);
+    const cvs=document.createElement('canvas');
+    cvs.width=200;cvs.height=267;
+    cvs.style.cssText='width:100%;height:100%';
+    card.innerHTML=`<div class="card-badge">${ch.badge}</div><div class="card-avatar"></div>
+      <div class="card-info"><h3>${ch.name}</h3>
+      <p>${ch.gender==='female'?'&#9792;':'&#9794;'} ${ch.defaults.height}cm &middot; ${ch.defaults.weight}kg</p></div>`;
+    card.querySelector('.card-avatar').appendChild(cvs);
+    grid.appendChild(card);
+    drawChar(cvs.getContext('2d'),ch,ch.defaults,200,267,{scale:0.62});
+  });
+}
+
+function filterGender(g){
+  document.querySelectorAll('.gender-tab').forEach((t,i)=>{
+    t.classList.toggle('active',(g==='all'&&i===0)||(g==='female'&&i===1)||(g==='male'&&i===2));
+  });
+  renderCards(g);
+}
+
+let mainCanvas,mainCtx;
+
+function openEditor(ch){
+  curChar=ch;curParam=0;vals={...ch.defaults};altUnit=false;rotation=0;
+  document.getElementById('selectPage').classList.remove('active');
+  document.getElementById('editorPage').classList.add('active');
+  mainCanvas=document.getElementById('mainCanvas');
+  mainCtx=mainCanvas.getContext('2d');
+  resizeCanvas();
+  updateUI();
+  renderMain();
+}
+
+function resizeCanvas(){
+  if(!mainCanvas)return;
+  const vp=document.getElementById('viewport');
+  const dpr=window.devicePixelRatio||1;
+  mainCanvas.width=vp.clientWidth*dpr;
+  mainCanvas.height=vp.clientHeight*dpr;
+  mainCanvas.style.width=vp.clientWidth+'px';
+  mainCanvas.style.height=vp.clientHeight+'px';
+  mainCtx.setTransform(dpr,0,0,dpr,0,0);
+}
+
+function renderMain(){
+  if(!curChar||!mainCtx)return;
+  const vp=document.getElementById('viewport');
+  mainCtx.setTransform(window.devicePixelRatio||1,0,0,window.devicePixelRatio||1,0,0);
+  drawChar(mainCtx,curChar,vals,vp.clientWidth,vp.clientHeight,{scale:1.1,rotation:rotation,showIndicator:true});
+}
+
+function goToSelect(){
+  document.getElementById('editorPage').classList.remove('active');
+  document.getElementById('selectPage').classList.add('active');
+}
+
+function updateUI(){updateUnitToggle();renderSlider();renderParamDots();}
+
+function updateUnitToggle(){
+  const p=params[curParam];
+  document.getElementById('unitToggle').innerHTML=`
+    <button class="unit-btn ${!altUnit?'active':''}" onclick="setUnit(false)">${p.unit}</button>
+    <button class="unit-btn ${altUnit?'active':''}" onclick="setUnit(true)">${p.alt}</button>`;
+}
+
+function setUnit(a){altUnit=a;updateUnitToggle();renderSlider();}
+
+function renderSlider(){
+  const p=params[curParam],v=vals[p.key],dv=altUnit?p.conv(v):v,pct=((v-p.min)/(p.max-p.min))*100;
+  document.getElementById('sliderSection').innerHTML=`
+    <div class="slider-header">
+      <span class="slider-label">${p.label}</span>
+      <div class="slider-actions">
+        <div class="slider-value-badge" style="background:${p.color==='teal'?'var(--teal)':'var(--maroon-light)'}">${dv}</div>
+        <button class="slider-action-btn" onclick="copyVal()" title="Copy"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button>
+        <button class="slider-action-btn" onclick="resetParam()" title="Reset"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg></button>
+        <button class="slider-action-btn" onclick="nextParam()" title="OK" style="background:rgba(46,191,165,.2);color:var(--teal)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg></button>
+      </div>
+    </div>
+    <div class="slider-track">
+      <div class="slider-fill ${p.color}" style="width:${pct}%"></div>
+      <div class="slider-value-text">${dv}</div>
+      <input type="range" class="slider-input" min="${p.min}" max="${p.max}" value="${v}" oninput="onSlide(this.value)">
+    </div>`;
+}
+
+function onSlide(v){
+  v=+v;const p=params[curParam];vals[p.key]=v;
+  const pct=((v-p.min)/(p.max-p.min))*100,dv=altUnit?p.conv(v):v;
+  const f=document.querySelector('.slider-fill'),t=document.querySelector('.slider-value-text'),b=document.querySelector('.slider-value-badge');
+  if(f)f.style.width=pct+'%';if(t)t.textContent=dv;if(b)b.textContent=dv;
+  renderMain();
+}
+
+function prevParam(){curParam=(curParam-1+params.length)%params.length;altUnit=false;updateUI();}
+function nextParam(){curParam=(curParam+1)%params.length;altUnit=false;updateUI();}
+function resetParam(){vals[params[curParam].key]=curChar.defaults[params[curParam].key];renderSlider();renderMain();}
+function resetAllSliders(){vals={...curChar.defaults};renderSlider();renderMain();}
+function copyVal(){const p=params[curParam];navigator.clipboard?.writeText((altUnit?p.conv(vals[p.key]):vals[p.key]).toString());}
+
+function renderParamDots(){
+  document.getElementById('paramDots').innerHTML=params.map((p,i)=>
+    `<div class="param-dot ${p.color} ${i===curParam?'active':''}" onclick="goToParam(${i})"></div>`
+  ).join('');
+}
+function goToParam(i){curParam=i;altUnit=false;updateUI();}
+
+// Viewport drag
+const vp=document.getElementById('viewport');
+vp.addEventListener('pointerdown',e=>{dragging=true;dragX=e.clientX;vp.style.cursor='grabbing';});
+window.addEventListener('pointermove',e=>{if(!dragging)return;rotation+=(e.clientX-dragX)*0.6;dragX=e.clientX;renderMain();});
+window.addEventListener('pointerup',()=>{dragging=false;if(vp)vp.style.cursor='grab';});
+window.addEventListener('resize',()=>{if(curChar){resizeCanvas();renderMain();}});
+
+renderCards();
+</script>
+</body>
+</html>
